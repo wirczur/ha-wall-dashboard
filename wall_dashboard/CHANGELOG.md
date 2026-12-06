@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1
+- Wyjazdy: od listopada 2026 Waze odrzuca adresy tekstowe („400 Bad Request”) i przyjmuje tylko współrzędne i strefy.
+  - Add-on sam zamienia miejsce z kalendarza na współrzędne przez OpenStreetMap (Nominatim) i zapamiętuje je na dysku, więc każdy adres jest wyszukiwany tylko raz.
+  - Miejsce może być też współrzędnymi albo nazwą strefy z HA (np. „Praca”).
+- Wyjazdy: oszczędniej z zapytaniami do Waze, który ma limit około 100 zapytań na 2 h z jednego IP, wspólny z Twoimi sensorami Waze.
+  - Najwyżej 36 zapytań na 2 h i tylko dla 4 najbliższych wydarzeń.
+  - Zgadywanie czasu jazdy z poprzedniego wyniku, więc zwykle wystarcza jedno zapytanie na wydarzenie.
+  - Dłuższe trzymanie wyników w pamięci.
+  - Po odmowie Waze (403 / 429) 30 minut przerwy; w tym czasie widget pokazuje ostatni znany czas jazdy.
+
 ## 1.5.0
 - Nowy widget **Co ubrać**: ubranie dobrane do prognozy z encji pogody (`weather.get_forecasts`, najlepiej godzinowej).
   - Bierze pod uwagę temperaturę odczuwalną, deszcz, śnieg, mgłę, wiatr i UV. Ubranie dobiera do najchłodniejszej odczuwalnej temperatury, gdy będziesz poza domem.

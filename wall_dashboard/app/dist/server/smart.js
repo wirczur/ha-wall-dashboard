@@ -1,4 +1,9 @@
+// "Smart" data for the panel: weather forecast for the outfit widget, and trips (calendar events with a place
+// + travel time from Waze) for the departures widget. Both cached so many tablets don't hammer HA / Waze.
+import fs from 'node:fs';
+import path from 'node:path';
 import { log } from './log.js';
+import { DATA_DIR } from './store.js';
 const err = (msg, status = 502) => Object.assign(new Error(msg), { status });
 // ---------------------------------------------------------------- weather.get_forecasts
 const fcCache = new Map();
@@ -35,22 +40,117 @@ export async function forecast(ha, entity) {
 }
 const wazeCache = new Map();
 let wazeMissing = 0;
-let noBase = false;
+/** Waze limits ~100 requests / 2 h per IP (shared with your own Waze sensors): stay well below */
+const WAZE_BUDGET = 36, WAZE_WINDOW = 2 * 3600_000;
+const wazeCalls = [];
+let wazeBlockedUntil = 0;
+/** last driving time per route – the guess for the next time_delta, so usually one call per trip */
+const lastDur = new Map();
+const WAZE_MISSING = 'Brak integracji Waze Travel Time w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time)';
+/** an older answer for the same route (any departure time) when the budget is used up */
+function stale(origin, destination) {
+    let best;
+    for (const [k, v] of wazeCache)
+        if (k.startsWith(origin + '|' + destination + '|') && isFinite(v.minutes) && (!best || v.at > best.at))
+            best = v;
+    return best;
+}
+// ---------------------------------------------------------------- address → coordinates
+// Since Nov 2026 Waze answers addresses with "400 Bad Request" – only coordinates / zones work. Calendar places are
+// addresses, so they are looked up in OpenStreetMap (Nominatim: free, max 1 request/s) and remembered on disk.
+const GEO_FILE = path.join(DATA_DIR, 'geocode-cache.json');
+let geo = {};
+try {
+    geo = JSON.parse(fs.readFileSync(GEO_FILE, 'utf8'));
+}
+catch { /* first run */ }
+let geoLast = 0;
+const geoSave = () => { try {
+    fs.writeFileSync(GEO_FILE, JSON.stringify(geo));
+}
+catch (e) {
+    log.warn('Nie zapisano cache adresów: ' + e.message);
+} };
+/** "51.1, 17.03" / a zone name ("Praca") / an address → something Waze accepts */
+async function wazePlace(ha, text) {
+    const t = text.trim().replace(/\s+/g, ' ');
+    const c = /^(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)$/.exec(t);
+    if (c)
+        return { place: `${c[1]},${c[2]}` };
+    if (/^(zone|person|device_tracker)\.[a-z0-9_]+$/.test(t))
+        return { place: t };
+    // an HA zone with this name ("Praca", "Szkoła") – exact place you set yourself
+    for (const st of ha.states.values())
+        if (st.entity_id.startsWith('zone.') && String(st.attributes.friendly_name ?? '').toLowerCase() === t.toLowerCase())
+            return { place: st.entity_id };
+    const key = t.toLowerCase();
+    const hit = geo[key];
+    if (hit && 'lat' in hit)
+        return { place: `${hit.lat},${hit.lon}` };
+    if (hit && 'miss' in hit && Date.now() - hit.miss < 24 * 3600_000)
+        return { error: 'Nie znalazłem adresu na mapie – wpisz pełny adres albo współrzędne' };
+    // Nominatim: one request per second, an identifying User-Agent; results biased to the area around home
+    const wait = geoLast + 1100 - Date.now();
+    if (wait > 0)
+        await new Promise((r) => setTimeout(r, wait));
+    geoLast = Date.now();
+    const home = ha.states.get('zone.home')?.attributes;
+    const tries = [t, t.split(',').slice(1).join(',').trim()].filter((x, i) => x && (i === 0 || x.length > 5)); // "Gabinet X, ul. Y 5, Miasto" → also without the name
+    for (const qs of tries) {
+        const u = new URL(process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search');
+        u.searchParams.set('q', qs);
+        u.searchParams.set('format', 'jsonv2');
+        u.searchParams.set('limit', '1');
+        u.searchParams.set('accept-language', 'pl');
+        if (typeof home?.latitude === 'number') {
+            const la = home.latitude, lo = home.longitude;
+            u.searchParams.set('viewbox', [lo - 1.5, la + 1, lo + 1.5, la - 1].map((v) => v.toFixed(4)).join(','));
+        }
+        try {
+            const r = await fetch(u, { headers: { 'User-Agent': 'ha-wall-dashboard (Home Assistant add-on)' }, signal: AbortSignal.timeout(10_000) });
+            if (!r.ok)
+                return { error: `Wyszukiwarka adresów odpowiedziała ${r.status}` };
+            const j = await r.json();
+            if (j[0]?.lat) {
+                geo[key] = { lat: Number(Number(j[0].lat).toFixed(6)), lon: Number(Number(j[0].lon).toFixed(6)), name: String(j[0].display_name ?? '').slice(0, 120) };
+                geoSave();
+                return { place: `${geo[key].lat},${geo[key].lon}` };
+            }
+        }
+        catch (e) {
+            return { error: 'Brak połączenia z wyszukiwarką adresów (' + e.message + ')' };
+        }
+        if (tries.length > 1)
+            await new Promise((r) => setTimeout(r, 1100));
+    }
+    geo[key] = { miss: Date.now() };
+    geoSave();
+    return { error: 'Nie znalazłem adresu na mapie – wpisz pełny adres albo współrzędne' };
+}
 function coords(ha, entity) {
     const a = ha.states.get(entity)?.attributes;
     return a && typeof a.latitude === 'number' && typeof a.longitude === 'number' ? { latitude: a.latitude, longitude: a.longitude } : undefined;
 }
 async function waze(ha, origin, destination, inMin, q) {
     // future traffic: Waze "time_delta" in whole minutes from now; recheck often when it gets close
-    const delta = Math.max(0, Math.round(inMin / 5) * 5);
+    const delta = Math.max(0, Math.round(inMin / 10) * 10);
     const key = [origin, destination, delta, q.region, q.avoidTolls].join('|');
-    const ttl = inMin < 90 ? 5 * 60_000 : 20 * 60_000;
+    const ttl = inMin < 60 ? 10 * 60_000 : inMin < 180 ? 20 * 60_000 : 45 * 60_000;
     const hit = wazeCache.get(key);
     if (hit && Date.now() - hit.at < ttl)
         return hit;
     if (Date.now() - wazeMissing < 10 * 60_000)
-        throw err('Brak integracji Waze Travel Time w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time)');
-    const home = noBase ? undefined : coords(ha, 'zone.home');
+        throw err(WAZE_MISSING);
+    const now = Date.now();
+    while (wazeCalls.length && now - wazeCalls[0] > WAZE_WINDOW)
+        wazeCalls.shift();
+    if (now < wazeBlockedUntil || wazeCalls.length >= WAZE_BUDGET) {
+        const old = hit && isFinite(hit.minutes) ? hit : stale(origin, destination);
+        if (old)
+            return old;
+        throw err(now < wazeBlockedUntil ? 'Waze chwilowo odrzuca zapytania (limit) – spróbuję za kilkanaście minut' : 'Limit zapytań do Waze na 2 h – spróbuję za chwilę');
+    }
+    wazeCalls.push(now);
     let r;
     try {
         r = await ha.cmd({
@@ -59,21 +159,22 @@ async function waze(ha, origin, destination, inMin, q) {
                 origin, destination, region: q.region, units: 'metric', vehicle_type: 'car', realtime: delta === 0,
                 avoid_toll_roads: q.avoidTolls,
                 ...(delta ? { time_delta: { hours: Math.floor(delta / 60), minutes: delta % 60, seconds: 0 } } : {}),
-                // address search happens around these coordinates – home instead of the region's capital
-                ...(home ? { base_coordinates: home } : {})
             }
         });
     }
     catch (e) {
         const m = String(e?.message ?? e);
-        // older HA: no base_coordinates in the action yet → once more without it
-        if (home && /base_coordinates|extra keys/i.test(m)) {
-            noBase = true;
-            return waze(ha, origin, destination, inMin, q);
-        }
-        if (/not found|unknown service|nie znaleziono|service_not_found|Service .* not found/i.test(m)) {
+        if (/not found|unknown service|nie znaleziono|service_not_found|Service .* not found/i.test(m) && !/route/i.test(m)) {
             wazeMissing = Date.now();
-            throw err('Brak integracji Waze Travel Time w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time)');
+            throw err(WAZE_MISSING);
+        }
+        if (/\b(403|429|410)\b|forbidden|too many/i.test(m)) {
+            wazeBlockedUntil = Date.now() + 30 * 60_000;
+            log.warn(`Waze odrzucił zapytanie (${m.slice(0, 120)}) – przerwa 30 min`);
+            const old = stale(origin, destination);
+            if (old)
+                return old;
+            throw err('Waze chwilowo odrzuca zapytania (limit) – spróbuję za 30 min');
         }
         const v = { at: Date.now(), minutes: NaN, error: /route|address|geocod|not.?found/i.test(m) ? 'Waze nie znalazł trasy / adresu' : m };
         wazeCache.set(key, v);
@@ -84,6 +185,8 @@ async function waze(ha, origin, destination, inMin, q) {
     const v = best ? { at: Date.now(), minutes: Math.round(best.duration), km: typeof best.distance === 'number' ? Math.round(best.distance * 10) / 10 : undefined, route: best.name || undefined }
         : { at: Date.now(), minutes: NaN, error: 'Waze nie znalazł trasy / adresu' };
     wazeCache.set(key, v);
+    if (isFinite(v.minutes))
+        lastDur.set(origin + '|' + destination, v.minutes);
     if (wazeCache.size > 300)
         wazeCache.delete(wazeCache.keys().next().value);
     return v;
@@ -116,13 +219,19 @@ export async function trips(ha, q, events) {
     }
     out.sort((a, b) => a.start.localeCompare(b.start));
     // travel times for the nearest few only (Waze is a free, shared service)
-    for (const t of out.slice(0, 6)) {
+    for (const t of out.slice(0, 4)) {
         const t0 = +new Date(t.start);
         try {
-            // first guess 30 min of driving, then once more with the real duration
-            let w = await waze(ha, t.from, t.location, (t0 - now) / 60_000 - 30 - q.buffer, q);
-            if (isFinite(w.minutes) && Math.abs(w.minutes - 30) > 10)
-                w = await waze(ha, t.from, t.location, (t0 - now) / 60_000 - w.minutes - q.buffer, q);
+            // guess = last known driving time on this route (else 30 min); a second call only when the guess was far off
+            const dest = await wazePlace(ha, t.location);
+            if (!dest.place) {
+                t.error = dest.error;
+                continue;
+            }
+            const guess = lastDur.get(t.from + '|' + dest.place) ?? 30;
+            let w = await waze(ha, t.from, dest.place, (t0 - now) / 60_000 - guess - q.buffer, q);
+            if (isFinite(w.minutes) && Math.abs(w.minutes - guess) > 15)
+                w = await waze(ha, t.from, dest.place, (t0 - now) / 60_000 - w.minutes - q.buffer, q);
             if (isFinite(w.minutes)) {
                 t.travel = w.minutes;
                 t.km = w.km;
@@ -159,4 +268,3 @@ export function tripQuery(src) {
     };
 }
 export const tripEntities = (q) => [...q.calendars.flatMap((c) => [c.entity, c.person ?? '']), q.origin].filter((e) => e && e !== 'zone.home');
-void log;

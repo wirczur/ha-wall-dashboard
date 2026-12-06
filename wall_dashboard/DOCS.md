@@ -262,7 +262,7 @@ Widget „Co ubrać” potrzebuje tylko encji pogody (`weather.*`). Najlepiej z 
 
 Widget „Wyjazdy” pokazuje najbliższe wydarzenia z wybranych kalendarzy, które mają wpisane miejsce. Przy każdym pokazuje czas jazdy i godzinę wyjazdu.
 
-**Czego potrzebuje:** integracji **Waze Travel Time** w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time). Wystarczy dodać ją raz, z dowolną trasą. Add-on używa jej akcji `waze_travel_time.get_travel_times` z korkami przewidywanymi na godzinę wyjazdu.
+**Czego potrzebuje:** integracji **Waze Travel Time** w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time). Wystarczy dodać ją raz, z dowolną trasą. Od listopada 2026 Waze nie przyjmuje adresów, więc w formularzu wpisz punkt początkowy `zone.home`, a cel jako współrzędne, np. `52.2297,21.0122` (prawy klik w Mapach Google). Add-on używa jej akcji `waze_travel_time.get_travel_times` z korkami przewidywanymi na godzinę wyjazdu.
 
 **Jak liczy godzinę wyjazdu:** początek wydarzenia − czas jazdy − zapas (domyślnie 10 min). W ostatniej godzinie odświeża co 2 minuty.
 
@@ -273,7 +273,7 @@ Widget „Wyjazdy” pokazuje najbliższe wydarzenia z wybranych kalendarzy, kt�
 
 **Przypomnienie:** tablety z tym widgetem na ekranie pokazują baner N minut przed wyjazdem i w chwili wyjazdu.
 
-**Jak wpisywać miejsce:** pełny adres działa najpewniej. Same nazwy (np. „Gabinet XYZ”) Waze nie zawsze znajduje.
+**Jak wpisywać miejsce:** pełny adres działa najpewniej. Add-on zamienia go na współrzędne przez OpenStreetMap (Nominatim) i zapamiętuje w `geocode-cache.json`. Może to być też nazwa strefy z HA (np. „Praca”) albo współrzędne. Same nazwy (np. „Gabinet XYZ”) bez adresu mogą nie zostać znalezione.
 
 ## Wywóz śmieci
 
