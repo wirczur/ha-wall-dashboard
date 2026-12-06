@@ -241,6 +241,40 @@ Widget „Odtwarzacz” pokazuje dowolną encję `media_player` (HEOS, Sonos, Sp
 
 Widget „Kalendarz” pokazuje wydarzenia z encji `calendar.*` (np. Google Calendar, CalDAV, Local Calendar, harmonogram wywozu śmieci). W opcjach dodaj kalendarze (kolor i nazwa opcjonalnie) i wybierz układ: lista najbliższych dni, tydzień albo miesiąc z listą wydarzeń wybranego dnia. „Auto” dobiera układ do rozmiaru: szeroki i wysoki → miesiąc, szeroki → tydzień, wąski → lista.
 
+## Co ubrać
+
+Widget „Co ubrać” potrzebuje tylko encji pogody (`weather.*`). Najlepiej z prognozą godzinową, np. Met.no, OpenWeatherMap albo Pirate Weather; przy samej dziennej godziny są przybliżone.
+
+**Na podstawie czego dobiera ubranie:** najchłodniejsza temperatura odczuwalna w godzinach, gdy będziesz poza domem. W trybie automatycznym to dziś do wieczora, a po 19:00 jutro 7–20.
+
+**Co podpowiada:**
+- kurtkę, czapkę i rękawiczki, buty;
+- parasol, a przy wietrze od 40 km/h kurtkę przeciwdeszczową;
+- buty za kostkę na śnieg, okulary przy UV.
+
+**Przed czym ostrzega:** mgła z godzinami, gołoledź, porywy wiatru, ulewa, duża różnica temperatur („na cebulkę”).
+
+**Osoby:** w „Dla kogo” dodasz osoby lub grupy z innym odczuwaniem zimna (np. dzieci +2°). Grupa oznaczona jako dziecko dostaje też odblaski.
+
+**Rozmiar kafelka:** 2 wiersze to jedna linijka, a od 6×6 dochodzi pasek prognozy godzinowej.
+
+## Wyjazdy
+
+Widget „Wyjazdy” pokazuje najbliższe wydarzenia z wybranych kalendarzy, które mają wpisane miejsce. Przy każdym pokazuje czas jazdy i godzinę wyjazdu.
+
+**Czego potrzebuje:** integracji **Waze Travel Time** w HA (Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time). Wystarczy dodać ją raz, z dowolną trasą. Add-on używa jej akcji `waze_travel_time.get_travel_times` z korkami przewidywanymi na godzinę wyjazdu.
+
+**Jak liczy godzinę wyjazdu:** początek wydarzenia − czas jazdy − zapas (domyślnie 10 min). W ostatniej godzinie odświeża co 2 minuty.
+
+**Które wydarzenia bierze:**
+- tylko z kalendarzy, które wybierzesz (np. praca, lekarze, zajęcia dzieci);
+- przy kalendarzu możesz wskazać osobę – gdy nie ma jej w domu, trasa liczy się od miejsca, w którym jest;
+- pomija wydarzenia całodniowe, linki do spotkań online i wydarzenia z wpisanymi słowami (np. „zdalnie”).
+
+**Przypomnienie:** tablety z tym widgetem na ekranie pokazują baner N minut przed wyjazdem i w chwili wyjazdu.
+
+**Jak wpisywać miejsce:** pełny adres działa najpewniej. Same nazwy (np. „Gabinet XYZ”) Waze nie zawsze znajduje.
+
 ## Wywóz śmieci
 
 Widget „Wywóz śmieci” ma dwa źródła:

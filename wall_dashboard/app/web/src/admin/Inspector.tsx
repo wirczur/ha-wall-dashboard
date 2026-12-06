@@ -160,6 +160,27 @@ export const WidgetInspector: FC<{
           </label>
           <p className="muted small">Stan pracy: kody NUT (OL / OB / LB / CHRG), apcupsd (ONLINE / ONBATT), tekst albo binary_sensor „online”. Czas pracy w s, min lub h – jednostka z encji. Kafelek 3×3 = wersja mała.</p>
         </>}
+        {w.type === 'outfit' && <>
+          <SelectF label="Na kiedy" value={o.window ?? 'auto'} onChange={(v) => opt('window', v === 'auto' ? undefined : v)}
+            options={[['auto', 'Automatycznie (wieczorem już na jutro)'], ['now', 'Najbliższe 3 godziny'], ['day', 'Od teraz do wieczora'], ['tomorrow', 'Zawsze jutro (7–20)']]} />
+          <OutfitProfilesF value={o.profiles} onChange={(v) => opt('profiles', v)} />
+          <p className="muted small">Encja (wyżej) = pogoda <code>weather.*</code>, najlepiej z prognozą godzinową (Met.no, OpenWeatherMap, Pirate Weather…). Ubranie dobierane do najchłodniejszej odczuwalnej temperatury w wybranych godzinach. Do tego parasol / kurtka przeciwdeszczowa (przy wietrze), buty na śnieg, okulary przy UV, ostrzeżenia: mgła, gołoledź, silny wiatr, „na cebulkę”. Po 19:00 tryb automatyczny pokazuje jutro. Kafelek 2 wiersze = jedna linijka, 6×6 i więcej = z paskiem godzinowym.</p>
+        </>}
+        {w.type === 'trips' && <>
+          <TripCalsF value={o.calendars} onChange={(v) => opt('calendars', v)} />
+          <EntityF label="Punkt startu" value={o.origin} domains={['zone', 'person', 'device_tracker']} onChange={(v) => opt('origin', v)} hint="pusto = dom (zone.home)" />
+          <div className="ins-grid2">
+            <NumF label="Zapas (min)" value={o.buffer ?? 10} min={0} max={120} onChange={(v) => opt('buffer', v)} hint="parkowanie, winda, dzieci do auta" />
+            <NumF label="Przypomnienie (min przed)" value={o.remind ?? 15} min={1} max={120} onChange={(v) => opt('remind', v)} />
+            <NumF label="Ile godzin do przodu" value={o.hours ?? 12} min={1} max={48} onChange={(v) => opt('hours', v)} />
+            <NumF label="Ile pozycji" value={o.count ?? 4} min={1} max={10} onChange={(v) => opt('count', v)} />
+          </div>
+          <CheckF label="Przypomnienie na ekranie (baner)" value={o.alerts !== false} onChange={(v) => opt('alerts', v ? undefined : false)} />
+          <CheckF label="Omijaj płatne drogi" value={!!o.tolls} onChange={(v) => opt('tolls', v || undefined)} />
+          <TextF label="Pomijaj wydarzenia ze słowami" value={o.skip} onChange={(v) => opt('skip', v)} placeholder="np. zdalnie, online, dom" hint="po przecinku – w tytule lub miejscu" />
+          <SelectF label="Region Waze" value={o.region ?? 'eu'} onChange={(v) => opt('region', v === 'eu' ? undefined : v)} options={[['eu', 'Europa'], ['us', 'USA'], ['na', 'Ameryka Płn.'], ['il', 'Izrael'], ['au', 'Australia']]} />
+          <p className="muted small">Brane są wydarzenia z wpisanym miejscem (adres lub nazwa, którą znajdzie Waze), bez całodniowych i spotkań online. Czas jazdy z korkami przewidywanymi na godzinę wyjazdu – z integracji <b>Waze Travel Time</b> w HA (dodaj ją raz: Ustawienia → Urządzenia i usługi → Dodaj → Waze Travel Time, dowolna trasa). Osoba przy kalendarzu: gdy jej nie ma w domu, trasa liczy się od miejsca, w którym jest. Przypomnienie pokazuje się na tabletach z tym widgetem na ekranie.</p>
+        </>}
         {w.type === 'calls' && <>
           <CheckF label="Tylko nieodebrane" value={o.onlyMissed !== false} onChange={(v) => opt('onlyMissed', v ? undefined : false)} />
           <NumF label="Ile pozycji" value={o.count ?? 20} min={1} max={100} onChange={(v) => opt('count', v)} />
@@ -821,6 +842,51 @@ const CalendarsF: FC<{ value?: { entity: string; color?: string; name?: string }
         </div>
       ))}
       <button className="btn" onClick={() => onChange([...value, { entity: '' }])}>+ Dodaj kalendarz</button>
+    </fieldset>
+  );
+};
+
+/** Outfit widget: who dresses – a name and how much more (or less) they feel the cold. */
+const OutfitProfilesF: FC<{ value?: { name: string; offset: number; kid?: boolean }[]; onChange(v: { name: string; offset: number; kid?: boolean }[] | undefined): void }> = ({ value = [], onChange }) => {
+  const set = (i: number, p: Partial<{ name: string; offset: number; kid?: boolean }>) => onChange(value.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  return (
+    <fieldset className="field">
+      <legend>Dla kogo (opcjonalnie)</legend>
+      {value.map((c, i) => (
+        <div key={i} className="cal-ed-row of-ed">
+          <input placeholder="np. Dzieci" value={c.name} onChange={(e) => set(i, { name: e.target.value })} aria-label="Nazwa" />
+          <select value={String(c.offset ?? 0)} onChange={(e) => set(i, { offset: Number(e.target.value) })} aria-label="Odczuwanie zimna">
+            {[[-4, 'nie marznie (−4°)'], [-2, 'mniej marznie (−2°)'], [0, 'przeciętnie'], [2, 'marznie (+2°)'], [4, 'bardzo marznie (+4°)']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <label className="mini-chk"><input type="checkbox" checked={!!c.kid} onChange={(e) => set(i, { kid: e.target.checked || undefined })} /> dziecko</label>
+          <button className="mini" onClick={() => onChange(value.filter((_, j) => j !== i).length ? value.filter((_, j) => j !== i) : undefined)} aria-label="Usuń">×</button>
+        </div>
+      ))}
+      <button className="btn" onClick={() => onChange([...value, { name: value.length ? '' : 'Dorośli', offset: 0 }, ...(value.length ? [] : [{ name: 'Dzieci', offset: 2, kid: true }])])}>+ Dodaj osobę / grupę</button>
+      <small className="muted">Bez listy – jedna porada dla wszystkich. „Dziecko” dodaje odblaski rano i po zmroku.</small>
+    </fieldset>
+  );
+};
+
+/** Trips widget: calendars to watch, optionally whose position is the start when they are away. */
+const TripCalsF: FC<{ value?: { entity: string; person?: string; color?: string }[]; onChange(v: { entity: string; person?: string; color?: string }[] | undefined): void }> = ({ value = [], onChange }) => {
+  const set = (i: number, p: Partial<{ entity: string; person?: string; color?: string }>) => onChange(value.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  return (
+    <fieldset className="field">
+      <legend>Kalendarze z wyjazdami</legend>
+      {value.map((c, i) => (
+        <div key={i} className="cal-ed">
+          <EntityF label={'Kalendarz ' + (i + 1)} value={c.entity} domains={['calendar']} onChange={(v) => set(i, { entity: v ?? '' })} />
+          <EntityF label="Kto jeździ (opcjonalnie)" value={c.person} domains={['person', 'device_tracker']} onChange={(v) => set(i, { person: v })} hint="poza domem – trasa od tej osoby" />
+          <div className="cal-ed-row">
+            <input type="color" aria-label="Kolor" value={c.color || CAL_COLORS[i % CAL_COLORS.length]} onChange={(e) => set(i, { color: e.target.value })} />
+            <span className="grow" />
+            <button className="mini" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label="Usuń kalendarz">×</button>
+          </div>
+        </div>
+      ))}
+      <button className="btn" onClick={() => onChange([...value, { entity: '' }])}>+ Dodaj kalendarz</button>
+      <small className="muted">Np. praca, lekarze, zajęcia dzieci – bez świąt i wywozu śmieci.</small>
     </fieldset>
   );
 };

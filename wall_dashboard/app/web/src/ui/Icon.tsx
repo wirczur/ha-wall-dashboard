@@ -4,6 +4,17 @@ import { domainOf } from '../lib/format';
 // Built-in line icons (24×24, stroke). Any Material Design icon also works as "mdi:name" (loaded on demand).
 export const ICONS: Record<string, string> = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  // clothes (outfit widget) – MDI has almost none
+  jacket: '<path d="M9 3l3 2 3-2 5 3-1 6h-2v9H7v-9H5L4 6z"/><path d="M12 5v16M9.5 14h1M13.5 14h1"/>',
+  raincoat: '<path d="M8 7a4 4 0 0 1 8 0l4 2-1 5h-2v7H7v-7H5L4 9z"/><path d="M12 10v11"/>',
+  sweater: '<path d="M8 4h8l5 3-1.5 5H18v8H6v-8H4.5L3 7z"/><path d="M9 4a3 3 0 0 0 6 0M6 17h12"/>',
+  tshirt: '<path d="M8 4h8l5 4-2.5 3L16 10v10H8V10l-2.5 1L3 8z"/><path d="M9.5 4a2.5 2.5 0 0 0 5 0"/>',
+  shorts: '<path d="M5 4h14l1 15h-6l-2-8-2 8H4z"/><path d="M5 7h14"/>',
+  beanie: '<path d="M5 16a7 7 0 0 1 14 0"/><rect x="4" y="16" width="16" height="4" rx="1"/><circle cx="12" cy="6" r="1.6"/>',
+  mitten: '<path d="M8 21v-4l-2.6-4.6a1.8 1.8 0 0 1 3.1-1.8L10 12V6a3 3 0 0 1 6 0v8l-1 3v4z"/><path d="M8 18h7"/>',
+  boot: '<path d="M7 3h5v9l6 2.5a2.5 2.5 0 0 1 2 2.5v3H5V5a2 2 0 0 1 2-2z"/><path d="M5 17h15M7 7h5"/>',
+  scarf: '<path d="M6 5c3-2 9-2 12 0v3c-3 2-9 2-12 0z"/><path d="M13 9.5V20l3-1v-9.5"/>',
+  vest: '<path d="M8 3l4 4 4-4 3 3v15h-5v-6h-4v6H5V6z"/><path d="M5 11h14M5 15h3M16 15h3"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/>',
   gate: '<path d="M4 20V8M20 20V8M4 10h16M4 16h16M8 10v6M12 10v6M16 10v6"/>',
   garage: '<path d="M3 10l9-6 9 6v10H3zM7 13h10M7 16h10M7 19h10"/>',

@@ -24,6 +24,8 @@ import { SepticWidget } from './septic';
 import { IntercomWidget } from './intercom';
 import { CallsWidget } from './calls';
 import { UpsWidget } from './ups';
+import { OutfitWidget } from './outfit';
+import { TripsWidget } from './trips';
 
 export interface WidgetProps { w: WidgetDef; ctx?: ActionCtx }
 
@@ -294,6 +296,8 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
   timer:       { label: 'Timer (Simple Timer)', component: TimerW, defaults: { w: 6, h: 5, options: { presets: [15, 30, 60, 90, 120] } }, ownInteraction: true },
   irrigation:  { label: 'Nawadnianie (Rain Bird IQ4)', component: IrrigationW, defaults: { w: 8, h: 10, options: { duration: 10 } }, ownInteraction: true },
   purifier:    { label: 'Oczyszczacz / wentylator (Dyson)', component: PurifierW, defaults: { w: 6, h: 6 }, ownInteraction: true },
+  outfit:      { label: 'Co ubrać (wg prognozy)', component: ({ w }) => <OutfitWidget w={w} />, defaults: { w: 6, h: 4, title: 'Co ubrać' } },
+  trips:       { label: 'Wyjazdy (kalendarz + dojazd Waze)', component: ({ w }) => <TripsWidget w={w} />, defaults: { w: 6, h: 5, title: 'Wyjazdy', options: { buffer: 10, remind: 15 } } },
   ups:         { label: 'UPS (zasilacz awaryjny)', component: ({ w }) => <UpsWidget w={w} />, defaults: { w: 5, h: 4, title: 'UPS' } },
   calls:       { label: 'Dzwonek – nieodebrane / historia', component: ({ w }) => <CallsWidget w={w} />, defaults: { w: 4, h: 5, title: 'Nieodebrane' }, ownInteraction: true },
   intercom:    { label: 'Interkom (rozmowa między panelami)', component: ({ w }) => <IntercomWidget w={w} />, defaults: { w: 3, h: 2, title: 'Interkom' }, ownInteraction: true },

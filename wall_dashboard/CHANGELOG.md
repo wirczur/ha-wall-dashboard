@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0
+- Nowy widget **Co ubrać**: ubranie dobrane do prognozy z encji pogody (`weather.get_forecasts`, najlepiej godzinowej).
+  - Bierze pod uwagę temperaturę odczuwalną, deszcz, śnieg, mgłę, wiatr i UV. Ubranie dobiera do najchłodniejszej odczuwalnej temperatury, gdy będziesz poza domem.
+  - Podpowiada parasol, a przy silnym wietrze kurtkę przeciwdeszczową. Do tego buty na śnieg lub mokro, okulary, „na cebulkę”.
+  - Ostrzega przed mgłą (z godzinami), gołoledzią, silnym wiatrem i ulewą.
+  - Po 19:00 pokazuje jutro, żeby przygotować ubrania wieczorem.
+  - Osoby lub grupy (np. Dorośli / Dzieci): każda z innym odczuwaniem zimna, dzieciom dochodzą odblaski.
+  - Wersja mała (jedna linijka), średnia i duża (z paskiem godzinowym).
+- Nowy widget **Wyjazdy**: wydarzenia z wybranych kalendarzy HA, które mają wpisane miejsce.
+  - Czas jazdy z integracji **Waze Travel Time**, z korkami przewidywanymi na godzinę wyjazdu. Godzina wyjazdu uwzględnia zapas.
+  - Przy kalendarzu można wskazać osobę: gdy nie ma jej w domu, trasa liczy się od niej.
+  - Pomija wydarzenia całodniowe, spotkania online i słowa, które wpiszesz do wykluczenia.
+  - Baner na tablecie N minut przed wyjazdem i w chwili wyjazdu.
+  - Częstsze sprawdzanie w ostatniej godzinie przed wyjazdem.
+- Własne ikony ubrań (kurtka, czapka, rękawiczki, buty, szalik, sweter, odblask).
+
 ## 1.4.4
 - Robot: obsługa integracji **ha-dyson-spot-scrub** (UNsync3D – Dyson Spot+Scrub AI i R2 Nurovi). „Wykryj urządzenie” uzupełnia baterię, mapę (kamera Floor Map), czas suszenia mopa i pokoje z ich ustawieniami (tryb, strategia, woda, powtórzenia).
 - Sprzątanie wybranych pokoi przez `dyson_spot_scrub.start_rooms_with_settings` (po id pokoi z mapy). Tryb wybrany w kafelku zapisuje się jako tryb tych pokoi, tak jak w samej integracji.

@@ -12,6 +12,7 @@ import { ENTITY_RE } from '../shared/types.js';
 import { HaClient, TV_EVENT } from './ha.js';
 import { AssistSession } from './assist.js';
 import { log } from './log.js';
+import { forecast, trips, tripQuery, tripEntities } from './smart.js';
 import { checkKioskCall, entitiesOf, kioskScope, popupTriggersOf, streamName, streamsOf } from './permissions.js';
 import { emptyDashboard } from './seed.js';
 import { DATA_DIR, MEDIA_DIR, Store, newId, newKey } from './store.js';
@@ -21,7 +22,7 @@ import { TvRegistry } from './samsung.js';
 import { sipLinks, sipProxy } from './sip.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.join(here, '../web');
-const VERSION = '1.4.4';
+const VERSION = '1.5.0';
 /** newest Wall Dashboard Android app this add-on knows (the Stan page suggests updating older ones) */
 const LATEST_APP = '0.1.4';
 const ADMIN_PORT = Number(process.env.ADMIN_PORT || 8099);
@@ -636,6 +637,8 @@ api.delete('/tablets/:id', (req, res) => {
 api.get('/entities', asyncH(async (_req, res) => { res.json(await entityList()); }));
 api.get('/camera/:entity', asyncH(async (req, res) => { await proxyCamera(req.params.entity, res); }));
 api.get('/calendar', asyncH(async (req, res) => { const q = calendarQuery(req); res.json(await calendarEvents(q.entities, q.start, q.end)); }));
+api.get('/forecast', asyncH(async (req, res) => { res.json(await forecast(requireHa(), String(req.query.e ?? ''))); }));
+api.get('/trips', asyncH(async (req, res) => { res.json(await trips(requireHa(), tripQuery(req.query), calendarEvents)); }));
 api.get('/media/:entity/art', asyncH(async (req, res) => { await proxyArt(req.params.entity, res); }));
 // ---------------------------------------------------------------- Assist: pipelines (admin), spoken answers (TTS) for the tablets
 api.get('/assist/pipelines', asyncH(async (_req, res) => {
@@ -854,6 +857,20 @@ kapi.get('/calendar', asyncH(async (req, res) => {
     if (q.entities.some((e) => !scope.entities.has(e)))
         return res.status(403).json({ error: 'Kalendarz nie należy do dashboardu tego tabletu' });
     res.json(await calendarEvents(q.entities, q.start, q.end));
+}));
+kapi.get('/forecast', asyncH(async (req, res) => {
+    const { scope } = kioskAuth(req);
+    const e = String(req.query.e ?? '');
+    if (!scope.entities.has(e))
+        return res.status(403).json({ error: 'Pogoda nie należy do dashboardu tego tabletu' });
+    res.json(await forecast(requireHa(), e));
+}));
+kapi.get('/trips', asyncH(async (req, res) => {
+    const { scope } = kioskAuth(req);
+    const q = tripQuery(req.query);
+    if (tripEntities(q).some((e) => !scope.entities.has(e)))
+        return res.status(403).json({ error: 'Kalendarz / osoba nie należy do dashboardu tego tabletu' });
+    res.json(await trips(requireHa(), q, calendarEvents));
 }));
 kapi.get('/assist/tts/:file', asyncH(async (req, res) => {
     const { tablet } = kioskAuth(req);

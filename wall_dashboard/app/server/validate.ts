@@ -2,7 +2,7 @@ import type { DashboardDoc, WidgetType } from '../shared/types.js';
 import { ENTITY_RE } from '../shared/types.js';
 import { DEFAULT_THEME } from './seed.js';
 
-const WIDGETS: WidgetType[] = ['clock', 'date', 'value', 'temperature', 'climate', 'button', 'text', 'image', 'iframe', 'camera', 'house3d', 'remote', 'media', 'calendar', 'waste', 'levels', 'timer', 'irrigation', 'purifier', 'device', 'schedules', 'alarm', 'robot', 'septic', 'intercom', 'calls', 'ups'];
+const WIDGETS: WidgetType[] = ['clock', 'date', 'value', 'temperature', 'climate', 'button', 'text', 'image', 'iframe', 'camera', 'house3d', 'remote', 'media', 'calendar', 'waste', 'levels', 'timer', 'irrigation', 'purifier', 'device', 'schedules', 'alarm', 'robot', 'septic', 'intercom', 'calls', 'ups', 'outfit', 'trips'];
 
 /** Checks structure and fills safe defaults. Throws Error with a readable (Polish) message. */
 export function validateDashboard(input: any, id: string): DashboardDoc {
