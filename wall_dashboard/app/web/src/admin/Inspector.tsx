@@ -207,6 +207,46 @@ export const WidgetInspector: FC<{
           {(o.orderEntity || o.orderPhone) && <TextF label="Napis przycisku" value={o.orderLabel} onChange={(v) => opt('orderLabel', v)} placeholder="Zamów wywóz" />}
           <p className="muted small">Ostatni wywóz i tempo napełniania liczone są z historii HA (spadek poziomu o ≥30 punktów w 2 dni = wywóz). Najlepiej, gdy czujnik ma state_class: measurement – wtedy HA trzyma statystyki dłużej niż 10 dni.</p>
         </>}
+        {w.type === 'printer3d' && <DeviceDiscover integration="bambu_lab" label="Wykryj drukarkę (Bambu Lab)" filter={(d) => d.entities.some((e) => /_print_status$/.test(e.uid ?? ''))} onPick={async (d) => {
+          // ha-bambulab: <serial>_<key>; AMS units are separate devices: <model>_<serial>_AMS_<ams>_tray_N, external spool <model>_<serial>_ExternalSpool…
+          const st = d.entities.find((e) => /_print_status$/.test(e.uid ?? ''))!;
+          const serial = st.uid!.replace(/_print_status$/, '');
+          let all = d.entities;
+          try { all = (await api.get<DevInfo[]>('devices?integration=bambu_lab')).flatMap((x) => x.entities); } catch { /* printer only */ }
+          const k = (key: string) => all.find((e) => e.uid === serial + '_' + key)?.entity_id;
+          const trays = all.filter((e) => new RegExp('_' + serial + '_AMS_.+_tray_\\d+$').test(e.uid ?? ''))
+            .sort((a, b) => (a.uid ?? '').localeCompare(b.uid ?? '', undefined, { numeric: true })).map((e) => e.entity_id).slice(0, 8);
+          const external = all.find((e) => new RegExp('_' + serial + '_ExternalSpool.*_external_spool$').test(e.uid ?? ''))?.entity_id;
+          const camera = k('camera') ?? k('p1p_camera');
+          set({ entity: st.entity_id, title: w.title || d.name, icon: w.icon || 'mdi:printer-3d',
+            options: clean({ ...o, status: undefined, stage: k('stage'), progress: k('print_progress'), remaining: k('remaining_time'), endTime: k('end_time'), layer: k('current_layer'), layers: k('total_layers'),
+              task: k('subtask_name') ?? k('gcode_file'), nozzle: k('nozzle_temp') ?? k('left_nozzle_temp'), nozzleTarget: k('target_nozzle_temp') ?? k('left_target_nozzle_temp'), bed: k('bed_temp'), bedTarget: k('target_bed_temp'),
+              chamber: k('chamber_temp'), cover: k('cover_image'), camera, light: k('chamber_light'), speed: k('Speed'), pause: k('pause'), resume: k('resume'), stop: k('stop'),
+              printError: k('print_error'), hms: k('hms_errors'), online: k('online'), door: k('door_open'), trays: trays.length ? trays : undefined, external }) });
+        }} />}
+        {w.type === 'printer3d' && <>
+          <EntityF label="Status druku" value={w.entity} domains={['sensor']} onChange={(v) => set({ entity: v })} />
+          <div className="ins-grid2">
+            <EntityF label="Postęp (%)" value={o.progress} domains={['sensor']} onChange={(v) => opt('progress', v)} />
+            <EntityF label="Pozostały czas" value={o.remaining} domains={['sensor']} onChange={(v) => opt('remaining', v)} />
+            <EntityF label="Koniec druku" value={o.endTime} domains={['sensor']} onChange={(v) => opt('endTime', v)} />
+            <EntityF label="Etap" value={o.stage} domains={['sensor']} onChange={(v) => opt('stage', v)} />
+            <EntityF label="Warstwa" value={o.layer} domains={['sensor']} onChange={(v) => opt('layer', v)} />
+            <EntityF label="Liczba warstw" value={o.layers} domains={['sensor']} onChange={(v) => opt('layers', v)} />
+            <EntityF label="Dysza" value={o.nozzle} domains={['sensor']} onChange={(v) => opt('nozzle', v)} />
+            <EntityF label="Stół" value={o.bed} domains={['sensor']} onChange={(v) => opt('bed', v)} />
+            <EntityF label="Komora" value={o.chamber} domains={['sensor']} onChange={(v) => opt('chamber', v)} />
+            <EntityF label="Nazwa zadania" value={o.task} domains={['sensor']} onChange={(v) => opt('task', v)} />
+            <EntityF label="Pauza" value={o.pause} domains={['button']} onChange={(v) => opt('pause', v)} />
+            <EntityF label="Wznów" value={o.resume} domains={['button']} onChange={(v) => opt('resume', v)} />
+            <EntityF label="Stop" value={o.stop} domains={['button']} onChange={(v) => opt('stop', v)} />
+            <EntityF label="Światło w komorze" value={o.light} domains={['light', 'switch']} onChange={(v) => opt('light', v)} />
+            <EntityF label="Okładka (model)" value={o.cover} domains={['image']} onChange={(v) => opt('cover', v)} />
+            <EntityF label="Kamera" value={o.camera} domains={['camera', 'image']} onChange={(v) => opt('camera', v)} />
+          </div>
+          <CheckF label="Pytaj przed zatrzymaniem druku" value={o.confirmStop !== false} onChange={(v) => opt('confirmStop', v ? undefined : false)} />
+          <p className="muted small">„Wykryj drukarkę” uzupełnia wszystko z integracji ha-bambulab, razem z filamentami ze wszystkich AMS i szpulą zewnętrzną ({(o.trays ?? []).length} szpul). Pauza / Wznów / Stop i prędkość widać tylko w trakcie druku. Kafelek 2 wiersze = jedna linijka z postępem.</p>
+        </>}
         {w.type === 'robot' && <DeviceDiscover label="Wykryj urządzenie (kosiarka / odkurzacz)" filter={(d) => d.entities.some((e) => isRobot(e.entity_id))} onPick={(d) => {
           const main = d.entities.find((e) => isRobot(e.entity_id))!.entity_id;
           const dc = (e: string) => hass.states.get(e)?.attributes.device_class;

@@ -26,6 +26,7 @@ import { CallsWidget } from './calls';
 import { UpsWidget } from './ups';
 import { OutfitWidget } from './outfit';
 import { TripsWidget } from './trips';
+import { PrinterWidget } from './printer3d';
 
 export interface WidgetProps { w: WidgetDef; ctx?: ActionCtx }
 
@@ -118,6 +119,7 @@ const TimerW: FC<WidgetProps> = ({ w, ctx }) => <TimerWidget w={w} notify={ctx?.
 const IrrigationW: FC<WidgetProps> = ({ w, ctx }) => <IrrigationWidget w={w} notify={ctx?.notify} />;
 const PurifierW: FC<WidgetProps> = ({ w, ctx }) => <PurifierWidget w={w} notify={ctx?.notify} />;
 const RobotW: FC<WidgetProps> = ({ w, ctx }) => <RobotWidget w={w} notify={ctx?.notify} />;
+const PrinterW: FC<WidgetProps> = ({ w, ctx }) => <PrinterWidget w={w} notify={ctx?.notify} />;
 const SepticW: FC<WidgetProps> = ({ w, ctx }) => <SepticWidget w={w} notify={ctx?.notify}
   onOpen={() => ctx?.openPanel({ title: w.title || 'Szambo', rows: [w.options?.distance, w.options?.remaining].filter(Boolean).map((e) => ({ entity: String(e), display: 'value' as const })),
     widget: { ...w, id: w.id + '-full', title: undefined, w: 6, h: 9, options: { ...w.options, layout: 'tank' } } }, w)} />;
@@ -302,6 +304,7 @@ export const WIDGETS: Record<WidgetType, WidgetMeta> = {
   calls:       { label: 'Dzwonek – nieodebrane / historia', component: ({ w }) => <CallsWidget w={w} />, defaults: { w: 4, h: 5, title: 'Nieodebrane' }, ownInteraction: true },
   intercom:    { label: 'Interkom (rozmowa między panelami)', component: ({ w }) => <IntercomWidget w={w} />, defaults: { w: 3, h: 2, title: 'Interkom' }, ownInteraction: true },
   septic:      { label: 'Szambo / zbiornik', component: SepticW, defaults: { w: 3, h: 5, title: 'Szambo', options: { warn: 75, alarm: 90 } }, ownInteraction: true },
+  printer3d:   { label: 'Drukarka 3D (Bambu Lab)', component: PrinterW, defaults: { w: 6, h: 5, icon: 'mdi:printer-3d' }, ownInteraction: true },
   robot:       { label: 'Robot – kosiarka / odkurzacz', component: RobotW, defaults: { w: 6, h: 5 }, ownInteraction: true },
   device:      { label: 'Urządzenie (np. AGD Samsung – LocalThings)', component: DeviceW, defaults: { w: 6, h: 6 }, ownInteraction: true },
   schedules:   { label: 'Harmonogramy (Scheduler)', component: SchedulesW, defaults: { w: 6, h: 7, title: 'Harmonogramy' }, ownInteraction: true },

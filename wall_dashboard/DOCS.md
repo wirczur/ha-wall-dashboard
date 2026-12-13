@@ -241,6 +241,18 @@ Widget „Odtwarzacz” pokazuje dowolną encję `media_player` (HEOS, Sonos, Sp
 
 Widget „Kalendarz” pokazuje wydarzenia z encji `calendar.*` (np. Google Calendar, CalDAV, Local Calendar, harmonogram wywozu śmieci). W opcjach dodaj kalendarze (kolor i nazwa opcjonalnie) i wybierz układ: lista najbliższych dni, tydzień albo miesiąc z listą wydarzeń wybranego dnia. „Auto” dobiera układ do rozmiaru: szeroki i wysoki → miesiąc, szeroki → tydzień, wąski → lista.
 
+## Drukarka 3D (Bambu Lab)
+
+Widget „Drukarka 3D” działa z integracją [ha-bambulab](https://github.com/greghesp/ha-bambulab). W edytorze kliknij „Wykryj drukarkę (Bambu Lab)” i wybierz drukarkę. Add-on uzupełni:
+- status, etap, postęp, koniec druku, warstwy;
+- temperatury dyszy, stołu i komory;
+- okładkę modelu i kamerę;
+- przyciski Pauza / Wznów / Stop, światło w komorze i prędkość druku;
+- błędy (print_error, HMS) i czujnik drzwi;
+- szpule ze wszystkich AMS i szpulę zewnętrzną.
+
+Przyciski sterowania i prędkość pojawiają się tylko w trakcie druku. Stop pyta o potwierdzenie (można to wyłączyć). Encje da się też wskazać ręcznie, więc widget działa z innymi drukarkami, które mają podobne sensory.
+
 ## Co ubrać
 
 Widget „Co ubrać” potrzebuje tylko encji pogody (`weather.*`). Najlepiej z prognozą godzinową, np. Met.no, OpenWeatherMap albo Pirate Weather; przy samej dziennej godziny są przybliżone.

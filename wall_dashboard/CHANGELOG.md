@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+- Nowy widget **Drukarka 3D** dla integracji **ha-bambulab** (Bambu Lab: X1, P1, A1, H2D…).
+  - „Wykryj drukarkę” uzupełnia wszystkie encje, razem z filamentami ze wszystkich AMS i szpulą zewnętrzną.
+  - Pokazuje status i etap druku po polsku, postęp, godzinę końca i pozostały czas, warstwę, temperatury dyszy, stołu i komory.
+  - Okładka drukowanego modelu i podgląd z kamery na pełnym ekranie.
+  - Szpule AMS z kolorem, typem i ilością filamentu (poniżej 10% na czerwono), aktywna szpula zaznaczona.
+  - Błędy drukarki (print_error, HMS) i ostrzeżenie o otwartych drzwiach w trakcie druku.
+  - Pauza / Wznów / Stop (Stop z potwierdzeniem), światło w komorze, prędkość druku.
+  - Wersja mała: jedna linijka z % i godziną końca.
+- Poprawka: osierocona linia CSS z 1.4.3 psuła położenie wskaźnika „na żywo” na pełnym ekranie kamery.
+
 ## 1.5.1
 - Wyjazdy: od listopada 2026 Waze odrzuca adresy tekstowe („400 Bad Request”) i przyjmuje tylko współrzędne i strefy.
   - Add-on sam zamienia miejsce z kalendarza na współrzędne przez OpenStreetMap (Nominatim) i zapamiętuje je na dysku, więc każdy adres jest wyszukiwany tylko raz.

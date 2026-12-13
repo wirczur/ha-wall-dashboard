@@ -146,7 +146,7 @@ export interface WidgetStyle {
 
 export type WidgetType =
   | 'clock' | 'date' | 'value' | 'temperature' | 'climate'
-  | 'button' | 'text' | 'image' | 'iframe' | 'camera' | 'house3d' | 'remote' | 'media' | 'calendar' | 'waste' | 'levels' | 'timer' | 'irrigation' | 'purifier' | 'device' | 'schedules' | 'alarm' | 'robot' | 'septic' | 'intercom' | 'calls' | 'ups' | 'outfit' | 'trips';
+  | 'button' | 'text' | 'image' | 'iframe' | 'camera' | 'house3d' | 'remote' | 'media' | 'calendar' | 'waste' | 'levels' | 'timer' | 'irrigation' | 'purifier' | 'device' | 'schedules' | 'alarm' | 'robot' | 'septic' | 'intercom' | 'calls' | 'ups' | 'outfit' | 'trips' | 'printer3d';
 
 // ---- Samsung TV controlled directly over the LAN (not through HA)
 /** via (Home Assistant TVs only): 'source' = media_player.select_source, 'app' = play_media with a Samsung app id */
