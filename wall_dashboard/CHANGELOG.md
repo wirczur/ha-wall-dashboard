@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+- Wyzwalacze: wyzwalacz bez wybranej encji znikał po zapisaniu. Teraz zapisuje się, a karta pokazuje „Wybierz encję – bez niej wyzwalacz się zapisze, ale nie zadziała”.
+- „Koniec druku 3D” szuka drukarki po identyfikatorach integracji ha-bambulab, więc działa też przy encjach nazwanych po polsku (np. `sensor.p1s_status_druku`). Gdy nie znajdzie drukarki, mówi o tym.
+
 ## 1.6.1
 - Wyzwalacze: szablon **Koniec druku 3D** (ha-bambulab), który sam znajduje encje drukarki.
   - Reaguje, gdy status druku zmieni się z `running` na `finish`.

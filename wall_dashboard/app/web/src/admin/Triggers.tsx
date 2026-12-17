@@ -18,15 +18,23 @@ const blankAppliance = (): TriggerDef => ({
   tablets: [], wake: { screen: true, sound: 'sounds/agd-koniec.wav', tts: 'Pranie zakończone' }, cooldown: 300
 });
 
-/** 3D print finished (ha-bambulab: sensor.<printer>_print_status running → finish): pop-up with the printer camera,
- *  chime + speech with the model's name, push to a phone. Fills the printer's entities when there is one. */
-const blankPrint = (): TriggerDef => {
-  const status = [...hass.states.keys()].find((e) => /^sensor\..+_print_status$/.test(e)) ?? '';
-  const base = status.replace(/^sensor\./, '').replace(/_print_status$/, '');
-  const has = (e: string) => (hass.states.has(e) ? e : undefined);
-  const task = has(`sensor.${base}_subtask_name`) ?? has(`sensor.${base}_task_name`);
-  const camera = has(`camera.${base}_camera`);
-  const light = has(`light.${base}_chamber_light`);
+/** 3D print finished (ha-bambulab: print status running → finish): pop-up with the printer camera, chime + speech with
+ *  the model's name. Entities are found by the integration's unique ids (<serial>_print_status…), so it works whatever
+ *  language HA named them in (sensor.p1s_status_druku). */
+async function blankPrint(): Promise<TriggerDef> {
+  let ids: Record<string, string | undefined> = {};
+  try {
+    const devs = await api.get<{ entities: { entity_id: string; uid?: string }[] }[]>('devices?integration=bambu_lab');
+    const all = devs.flatMap((d) => d.entities);
+    const st = all.find((e) => /_print_status$/.test(e.uid ?? ''));
+    if (st) {
+      const serial = st.uid!.replace(/_print_status$/, '');
+      const k = (key: string) => all.find((e) => e.uid === serial + '_' + key)?.entity_id;
+      ids = { status: st.entity_id, task: k('subtask_name') ?? k('gcode_file'), camera: k('camera'), light: k('chamber_light') };
+    }
+  } catch { /* no integration / HA offline – fill by hand */ }
+  if (!ids.status) ids.status = [...hass.states.keys()].find((e) => /^sensor\..+_print_status$/.test(e));
+  const { status = '', task, camera, light } = ids;
   return {
     id: Math.random().toString(36).slice(2, 10), name: 'Koniec druku 3D', enabled: true, entity: status, from: 'running', to: 'finish', action: 'popup',
     tablets: [], log: false,
@@ -34,7 +42,7 @@ const blankPrint = (): TriggerDef => {
       ...(light ? { rows: [{ entity: light }] } : {}) },
     wake: { screen: true, sound: 'sounds/agd-koniec.wav', tts: task ? `Wydruk {${task}} jest gotowy` : 'Wydruk jest gotowy' }, cooldown: 300
   };
-};
+}
 
 export const Triggers: FC = () => {
   const [list, setList] = useState<TriggerDef[] | null>(null);
@@ -73,7 +81,7 @@ export const Triggers: FC = () => {
         <div className="row-btns">
           <button className="btn" onClick={() => { setList([...list, blank()]); setDirty(true); }}><Icon name="plus" size={18} />Dzwonek / domofon</button>
           <button className="btn" onClick={() => { setList([...list, blankAppliance()]); setDirty(true); }}><Icon name="mdi:washing-machine" size={18} />Koniec prania / AGD</button>
-          <button className="btn" onClick={() => { setList([...list, blankPrint()]); setDirty(true); }}><Icon name="mdi:printer-3d" size={18} />Koniec druku 3D</button>
+          <button className="btn" onClick={async () => { const t = await blankPrint(); setList((l) => [...(l ?? []), t]); setDirty(true); if (!t.entity) setMsg({ ok: false, text: 'Nie znalazłem drukarki z integracji ha-bambulab – wybierz encję statusu druku w nowym wyzwalaczu.' }); }}><Icon name="mdi:printer-3d" size={18} />Koniec druku 3D</button>
           <button className="btn primary" disabled={!dirty} onClick={save}>Zapisz</button>
         </div>
       </div>
@@ -104,6 +112,7 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
       </div>
       <TextF label="Nazwa" value={t.name} onChange={(v) => onChange({ name: v ?? '' })} />
       <EntityF label="Encja" value={t.entity} onChange={(v) => onChange({ entity: v ?? '' })} hint={s ? `teraz: ${s.state}` : 'np. binary_sensor.dzwonek, event.domofon, sensor.intercom'} />
+      {!t.entity && <p className="err small">Wybierz encję – bez niej wyzwalacz się zapisze, ale nie zadziała.</p>}
       <div className="ins-grid2">
         <TextF label="Gdy stan zmieni się na" value={t.to} onChange={(v) => onChange({ to: v })} placeholder={isEvent ? 'pusto = każde zdarzenie' : 'on / ringing / pusto = każda zmiana'} />
         <TextF label="…z (opcjonalnie)" value={t.from} onChange={(v) => onChange({ from: v })} placeholder="np. off" />
@@ -161,7 +170,7 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
       </fieldset>
       <PushF value={t.push} onChange={(v) => onChange({ push: v })} />
       <p className="muted small">W tytule, podtytule, mowie i powiadomieniu możesz wstawić stan encji: <code>{'{sensor.drukarka_subtask_name}'}</code> → nazwa wydruku.</p>
-      {isPrint(t) && <p className="muted small">Drukarka 3D (ha-bambulab): encja <code>sensor.…_print_status</code>, z <code>running</code> na <code>finish</code>. Druga kopia z <code>failed</code> powiadomi o przerwanym druku. Ten pop-up nie trafia do historii połączeń.</p>}
+      {isPrint(t) && <p className="muted small">Drukarka 3D (ha-bambulab): encja statusu druku (<code>sensor.…_print_status</code> / <code>…_status_druku</code>), z <code>running</code> na <code>finish</code>. Druga kopia z <code>failed</code> powiadomi o przerwanym druku. Ten pop-up nie trafia do historii połączeń.</p>}
       {isAppliance(t) && <p className="muted small">Pralka / AGD: ustaw encję stanu (np. <code>sensor.pralka_job_state</code>) i stan końcowy – np. <code>finished</code>, <code>none</code>, <code>stop</code>; albo pozostały czas → <code>0</code>. Aktualny stan widać pod polem „Encja”. Pole „…z” (np. <code>run</code>) zapobiega alarmowi po restarcie.</p>}
       <NumF label="Nie powtarzaj przez (s)" value={t.cooldown} min={0} max={3600} onChange={(v) => onChange({ cooldown: v })} />
       <div className="row-btns">
@@ -172,7 +181,7 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
   );
 };
 
-const isPrint = (t: TriggerDef) => /_print_status$/.test(t.entity) || /druk/i.test(t.name);
+const isPrint = (t: TriggerDef) => /_print_status$|_status_druku$/.test(t.entity) || /druk/i.test(t.name);
 
 /** Phone notification every time the trigger fires: pick one of HA's notify.* services. */
 const PushF: FC<{ value?: string; onChange(v: string | undefined): void }> = ({ value, onChange }) => {

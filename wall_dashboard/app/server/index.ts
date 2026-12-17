@@ -24,7 +24,7 @@ import { sipLinks, sipProxy, type SipMsg } from './sip.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.join(here, '../web');
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 /** newest Wall Dashboard Android app this add-on knows (the Stan page suggests updating older ones) */
 const LATEST_APP = '0.1.4';
 const ADMIN_PORT = Number(process.env.ADMIN_PORT || 8099);
@@ -1700,10 +1700,11 @@ function checkTriggers(entity_id: string, state: { state: string } | null) {
   }
 }
 function cleanTrigger(x: any): TriggerDef | null {
-  if (!x || typeof x !== 'object' || !ENTITY_RE.test(String(x.entity ?? ''))) return null;
+  // a trigger without an entity yet is kept (it just never fires) – dropping it on save lost the user's work
+  if (!x || typeof x !== 'object' || (x.entity && !ENTITY_RE.test(String(x.entity)))) return null;
   const str = (v: unknown, n = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
   return {
-    id: str(x.id, 40) ?? newId(), name: str(x.name, 60) ?? String(x.entity), enabled: x.enabled !== false, entity: String(x.entity),
+    id: str(x.id, 40) ?? newId(), name: str(x.name, 60) ?? (String(x.entity ?? '') || 'Wyzwalacz'), enabled: x.enabled !== false, entity: String(x.entity ?? ''),
     to: str(x.to, 60), from: str(x.from, 60), action: x.action === 'wake' ? 'wake' : 'popup',
     tablets: Array.isArray(x.tablets) ? x.tablets.map(String).slice(0, 50) : [],
     popup: x.popup && typeof x.popup === 'object' ? x.popup : undefined,
@@ -1896,7 +1897,7 @@ api.put('/triggers', (req, res) => {
 });
 api.post('/triggers/test', (req, res) => {
   const t = cleanTrigger(req.body);
-  if (!t) return res.status(400).json({ error: 'Wyzwalacz musi wskazywać encję' });
+  if (!t?.entity) return res.status(400).json({ error: 'Wyzwalacz musi wskazywać encję' });
   const delivered = fireTrigger(t, true);
   res.json({ delivered, online: onlineTablets(), popup: t.action === 'popup' ? { timeout: 60, ...(t.popup ?? {}), id: 'trg-' + t.id } : null });
 });
