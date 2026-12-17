@@ -643,6 +643,8 @@ export interface TriggerDef {
   log?: boolean;
   /** pop-up triggers: HA notify service for missed calls, e.g. notify.mobile_app_telefon */
   notify?: string;
+  /** HA notify service called every time the trigger fires (e.g. print finished → phone) */
+  push?: string;
   /** pop-up triggers: waiting room / IVR for the visitor */
   ivr?: IvrDef;
 }

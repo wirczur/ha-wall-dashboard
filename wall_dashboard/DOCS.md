@@ -253,6 +253,11 @@ Widget „Drukarka 3D” działa z integracją [ha-bambulab](https://github.com/
 
 Przyciski sterowania i prędkość pojawiają się tylko w trakcie druku. Stop pyta o potwierdzenie (można to wyłączyć). Encje da się też wskazać ręcznie, więc widget działa z innymi drukarkami, które mają podobne sensory.
 
+**Powiadomienie o końcu druku:** Wyzwalacze → „Koniec druku 3D”.
+- Szablon sam uzupełnia encję statusu (`running` → `finish`), kamerę, światło i nazwę wydruku w tekstach.
+- Wybierz telefon w polu „Powiadomienie na telefon” i zapisz.
+- Kopia wyzwalacza ze stanem `failed` powiadomi o przerwanym druku.
+
 ## Co ubrać
 
 Widget „Co ubrać” potrzebuje tylko encji pogody (`weather.*`). Najlepiej z prognozą godzinową, np. Met.no, OpenWeatherMap albo Pirate Weather; przy samej dziennej godziny są przybliżone.

@@ -24,7 +24,7 @@ import { sipLinks, sipProxy, type SipMsg } from './sip.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.join(here, '../web');
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 /** newest Wall Dashboard Android app this add-on knows (the Stan page suggests updating older ones) */
 const LATEST_APP = '0.1.4';
 const ADMIN_PORT = Number(process.env.ADMIN_PORT || 8099);
@@ -530,6 +530,10 @@ api.delete('/tablets/:id', (req, res) => {
 api.get('/entities', asyncH(async (_req, res) => { res.json(await entityList()); }));
 api.get('/camera/:entity', asyncH(async (req, res) => { await proxyCamera(req.params.entity, res); }));
 api.get('/calendar', asyncH(async (req, res) => { const q = calendarQuery(req); res.json(await calendarEvents(q.entities, q.start, q.end)); }));
+api.get('/notify-services', asyncH(async (_req, res) => {
+  const all: any = await requireHa().cmd({ type: 'get_services' });
+  res.json(Object.keys(all?.notify ?? {}).filter((x) => x !== 'send_message').sort((a, b) => Number(!a.startsWith('mobile_app_')) - Number(!b.startsWith('mobile_app_')) || a.localeCompare(b)));
+}));
 api.get('/forecast', asyncH(async (req, res) => { res.json(await forecast(requireHa(), String(req.query.e ?? ''))); }));
 api.get('/trips', asyncH(async (req, res) => { res.json(await trips(requireHa(), tripQuery(req.query as Record<string, unknown>), calendarEvents)); }));
 api.get('/media/:entity/art', asyncH(async (req, res) => { await proxyArt(req.params.entity, res); }));
@@ -1100,14 +1104,30 @@ function sendPopup(raw: any, only?: Client): number {
 const lastState = new Map<string, string>();
 const lastFired = new Map<string, number>();
 const trgId = (t: TriggerDef) => 'trg-' + t.id;
-function fireTrigger(t: TriggerDef, test = false): number {
-  lastFired.set(t.id, Date.now());
+/** "{sensor.p1s_subtask_name}" in a trigger's texts → that entity's current state (file extensions dropped) */
+function fillText(s?: string) {
+  if (!s || !s.includes('{')) return s;
+  return s.replace(/\{([a-z_]+\.[a-z0-9_]+)\}/g, (_, e: string) => {
+    const v = ha?.states.get(e)?.state;
+    return v == null || ['unknown', 'unavailable'].includes(v) ? '' : v.replace(/\.(gcode|3mf|stl)$/i, '');
+  }).replace(/\s{2,}/g, ' ').replace(/[„"]\s*[”"]/g, '').trim();
+}
+function fireTrigger(t0: TriggerDef, test = false): number {
+  lastFired.set(t0.id, Date.now());
+  const wakeT = t0.wake ? { ...t0.wake, tts: fillText(t0.wake.tts) } : t0.wake;
+  const t: TriggerDef = { ...t0, wake: wakeT, popup: t0.popup ? { ...t0.popup, title: fillText(t0.popup.title), subtitle: fillText(t0.popup.subtitle) } : t0.popup };
+  if (t.push && ha) {
+    const [, svc] = t.push.split('.');
+    const message = (t.wake?.tts || t.popup?.subtitle || t.popup?.title || t.name) + (test ? ' (test)' : '');
+    ha.callService('notify', svc, { title: t.popup?.title && t.popup.title !== message ? t.popup.title : t.name, message })
+      .catch((e: Error) => log.warn(`Wyzwalacz „${t.name}”: powiadomienie ${t.push} nie poszło – ${e.message}`));
+  }
   if (t.action === 'wake') return sendWake(t.tablets ?? [], t.wake ?? {});
   // the door rings through the PBX: the SIP call opens the pop-up (and the call log) – not the HA entity
   if (!test && sipDoorOf(t) && sipLinks.size) { log.debug(`Wyzwalacz „${t.name}” pominięty – dzwonek idzie przez SIP`); return 0; }
   log.info(`Wyzwalacz „${t.name}”${test ? ' (test)' : ''}`);
   const n = sendPopup({ timeout: 60, ...(t.popup ?? {}), ...(t.ivr?.hangupAfter ? { timeout: t.ivr.hangupAfter } : {}), id: trgId(t), tablets: t.tablets ?? [], wake: t.wake ?? { screen: true } });
-  if (!test || t.ivr) callStart(t, test);
+  if ((!test || t.ivr) && t.log !== false) callStart(t, test); // log off (e.g. print finished): no "missed call"
   return n;
 }
 /** A tile with the action "show pop-up": only for triggers that a dashboard of this tablet points to. */
@@ -1690,6 +1710,7 @@ function cleanTrigger(x: any): TriggerDef | null {
     wake: x.wake && typeof x.wake === 'object' ? { screen: x.wake.screen !== false, ...(isFinite(x.wake.brightness) ? { brightness: Math.max(0, Math.min(255, Number(x.wake.brightness))) } : {}), sound: str(x.wake.sound, 500), ...(x.wake.soundLoop ? { soundLoop: true } : {}), ...(isFinite(x.wake.volume) && x.wake.volume !== null ? { volume: Math.max(0, Math.min(100, Number(x.wake.volume))) } : {}), tts: str(x.wake.tts, 300) } : undefined,
     closeOn: str(x.closeOn, 60), cooldown: isFinite(x.cooldown) && x.cooldown > 0 ? Math.min(3600, Number(x.cooldown)) : undefined,
     ...(x.log === false ? { log: false } : {}), notify: /^notify\.\w+$/.test(String(x.notify ?? '')) ? String(x.notify) : undefined,
+    push: /^notify\.\w+$/.test(String(x.push ?? '')) ? String(x.push) : undefined,
     ivr: x.ivr && typeof x.ivr === 'object' && (x.ivr.music || x.ivr.greeting || x.ivr.greetingText) ? {
       after: isFinite(x.ivr.after) && x.ivr.after !== null ? Math.max(0, Math.min(120, Number(x.ivr.after))) : undefined,
       greeting: str(x.ivr.greeting, 500), music: str(x.ivr.music, 500), goodbye: str(x.ivr.goodbye, 500), stream: str(x.ivr.stream, 120),

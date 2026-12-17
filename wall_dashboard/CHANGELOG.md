@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+- Wyzwalacze: szablon **Koniec druku 3D** (ha-bambulab), który sam znajduje encje drukarki.
+  - Reaguje, gdy status druku zmieni się z `running` na `finish`.
+  - Pokazuje pop-up „Wydruk gotowy” z nazwą modelu, kamerą drukarki i światłem w komorze, gra melodię i mówi „Wydruk … jest gotowy”.
+  - Taki pop-up nie trafia do historii połączeń.
+- Wyzwalacze: **powiadomienie na telefon** (lista usług `notify.*` z HA) wysyłane za każdym razem, gdy wyzwalacz zadziała – dla każdego rodzaju wyzwalacza.
+- Wyzwalacze: stan encji w tekstach, np. `{sensor.drukarka_subtask_name}` w tytule, podtytule, mowie i powiadomieniu. Pole na podtytuł pop-upu.
+
 ## 1.6.0
 - Nowy widget **Drukarka 3D** dla integracji **ha-bambulab** (Bambu Lab: X1, P1, A1, H2D…).
   - „Wykryj drukarkę” uzupełnia wszystkie encje, razem z filamentami ze wszystkich AMS i szpulą zewnętrzną.

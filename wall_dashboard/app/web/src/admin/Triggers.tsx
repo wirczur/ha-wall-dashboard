@@ -18,6 +18,24 @@ const blankAppliance = (): TriggerDef => ({
   tablets: [], wake: { screen: true, sound: 'sounds/agd-koniec.wav', tts: 'Pranie zakończone' }, cooldown: 300
 });
 
+/** 3D print finished (ha-bambulab: sensor.<printer>_print_status running → finish): pop-up with the printer camera,
+ *  chime + speech with the model's name, push to a phone. Fills the printer's entities when there is one. */
+const blankPrint = (): TriggerDef => {
+  const status = [...hass.states.keys()].find((e) => /^sensor\..+_print_status$/.test(e)) ?? '';
+  const base = status.replace(/^sensor\./, '').replace(/_print_status$/, '');
+  const has = (e: string) => (hass.states.has(e) ? e : undefined);
+  const task = has(`sensor.${base}_subtask_name`) ?? has(`sensor.${base}_task_name`);
+  const camera = has(`camera.${base}_camera`);
+  const light = has(`light.${base}_chamber_light`);
+  return {
+    id: Math.random().toString(36).slice(2, 10), name: 'Koniec druku 3D', enabled: true, entity: status, from: 'running', to: 'finish', action: 'popup',
+    tablets: [], log: false,
+    popup: { title: 'Wydruk gotowy', subtitle: task ? `„{${task}}” – zdejmij z płyty` : 'Zdejmij wydruk z płyty', ...(camera ? { camera } : {}), timeout: 120,
+      ...(light ? { rows: [{ entity: light }] } : {}) },
+    wake: { screen: true, sound: 'sounds/agd-koniec.wav', tts: task ? `Wydruk {${task}} jest gotowy` : 'Wydruk jest gotowy' }, cooldown: 300
+  };
+};
+
 export const Triggers: FC = () => {
   const [list, setList] = useState<TriggerDef[] | null>(null);
   const [tablets, setTablets] = useState<Tablet[]>([]);
@@ -55,6 +73,7 @@ export const Triggers: FC = () => {
         <div className="row-btns">
           <button className="btn" onClick={() => { setList([...list, blank()]); setDirty(true); }}><Icon name="plus" size={18} />Dzwonek / domofon</button>
           <button className="btn" onClick={() => { setList([...list, blankAppliance()]); setDirty(true); }}><Icon name="mdi:washing-machine" size={18} />Koniec prania / AGD</button>
+          <button className="btn" onClick={() => { setList([...list, blankPrint()]); setDirty(true); }}><Icon name="mdi:printer-3d" size={18} />Koniec druku 3D</button>
           <button className="btn primary" disabled={!dirty} onClick={save}>Zapisz</button>
         </div>
       </div>
@@ -100,6 +119,7 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
       </fieldset>
       {t.action === 'popup' && <>
         <TextF label="Tytuł pop-upu" value={p.title} onChange={(v) => setP({ title: v })} placeholder="Ktoś dzwoni do furtki" />
+        <TextF label="Podtytuł (opcjonalnie)" value={p.subtitle} onChange={(v) => setP({ subtitle: v })} placeholder="np. „{sensor.drukarka_subtask_name}” – zdejmij z płyty" />
         <EntityF label="Kamera (encja HA)" value={p.camera} domains={['camera']} onChange={(v) => setP({ camera: v })} />
         <TextF label="…albo strumień go2rtc" value={p.go2rtc?.stream} onChange={(v) => setP({ go2rtc: v ? { ...(p.go2rtc ?? {}), stream: v } : undefined, ...(v && !p.camera ? { camera: undefined } : {}) })} placeholder="np. furtka" />
         {p.go2rtc?.stream && <TextF label="Strumień dla słabych paneli (Lite)" value={p.go2rtc.lite} onChange={(v) => setP({ go2rtc: { ...p.go2rtc!, lite: v || undefined } })} placeholder="np. furtka_sub – substream H.264 ≤ 1080p" />}
@@ -121,12 +141,12 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
         </fieldset>
         <EntityListF label="Przyciski / encje w pop-upie" value={(p.rows ?? []).map((r) => r.entity)} onChange={(v) => setP({ rows: (v ?? []).map((e): PanelRow => ({ entity: e, display: e.startsWith('lock.') || e.startsWith('button.') || e.startsWith('cover.') ? 'buttons' : undefined })) })} hint="np. lock.furtka, button.otworz_furtke" />
         <IvrEditor t={t} onChange={onChange} />
-        <fieldset className="field">
+        {!isPrint(t) && <fieldset className="field">
           <legend>Historia połączeń</legend>
           <CheckF label="Zapisuj historię (kto dzwonił, zdjęcie z kamery, czy ktoś odebrał)" value={t.log !== false} onChange={(v) => onChange({ log: v ? undefined : false })} />
           {t.log !== false && <TextF label="Powiadom o nieodebranym" value={t.notify} onChange={(v) => onChange({ notify: v })} placeholder="notify.mobile_app_telefon – pusto = bez powiadomienia" />}
           <p className="muted small">Nieodebrane = nikt nie wcisnął „Rozmowa”, „Otwórz” ani „Odrzuć” do zamknięcia pop-upu. Widać je w widgecie „Nieodebrane (dzwonek)”. Add-on wysyła też zdarzenie <code>wall_dashboard_missed_call</code> do własnych automatyzacji.</p>
-        </fieldset>
+        </fieldset>}
         <div className="ins-grid2">
           <NumF label="Zamknij po (s)" value={p.timeout ?? 60} min={0} max={600} onChange={(v) => setP({ timeout: v ?? 60 })} hint="0 = do zamknięcia ręcznie" />
           <TextF label="Zamknij, gdy stan" value={t.closeOn} onChange={(v) => onChange({ closeOn: v })} placeholder="np. off" />
@@ -139,6 +159,9 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
         <SoundPick w={w} onChange={setW} />
         <TextF label="Powiedz (TTS)" value={w.tts} onChange={(v) => setW({ tts: v })} placeholder="Ktoś dzwoni do furtki" />
       </fieldset>
+      <PushF value={t.push} onChange={(v) => onChange({ push: v })} />
+      <p className="muted small">W tytule, podtytule, mowie i powiadomieniu możesz wstawić stan encji: <code>{'{sensor.drukarka_subtask_name}'}</code> → nazwa wydruku.</p>
+      {isPrint(t) && <p className="muted small">Drukarka 3D (ha-bambulab): encja <code>sensor.…_print_status</code>, z <code>running</code> na <code>finish</code>. Druga kopia z <code>failed</code> powiadomi o przerwanym druku. Ten pop-up nie trafia do historii połączeń.</p>}
       {isAppliance(t) && <p className="muted small">Pralka / AGD: ustaw encję stanu (np. <code>sensor.pralka_job_state</code>) i stan końcowy – np. <code>finished</code>, <code>none</code>, <code>stop</code>; albo pozostały czas → <code>0</code>. Aktualny stan widać pod polem „Encja”. Pole „…z” (np. <code>run</code>) zapobiega alarmowi po restarcie.</p>}
       <NumF label="Nie powtarzaj przez (s)" value={t.cooldown} min={0} max={3600} onChange={(v) => onChange({ cooldown: v })} />
       <div className="row-btns">
@@ -147,6 +170,17 @@ const TriggerCard: FC<{ t: TriggerDef; tablets: Tablet[]; onChange(p: Partial<Tr
       </div>
     </article>
   );
+};
+
+const isPrint = (t: TriggerDef) => /_print_status$/.test(t.entity) || /druk/i.test(t.name);
+
+/** Phone notification every time the trigger fires: pick one of HA's notify.* services. */
+const PushF: FC<{ value?: string; onChange(v: string | undefined): void }> = ({ value, onChange }) => {
+  const [svc, setSvc] = useState<string[]>([]);
+  useEffect(() => { api.get<string[]>('notify-services').then(setSvc).catch(() => {}); }, []);
+  const opts: [string, string][] = [['', '— bez powiadomienia —'], ...svc.map((s): [string, string] => ['notify.' + s, s.replace(/^mobile_app_/, 'telefon: ')])];
+  if (value && !opts.some(([v]) => v === value)) opts.push([value, value]);
+  return <SelectF label="Powiadomienie na telefon" value={value ?? ''} onChange={(v) => onChange(v || undefined)} options={opts} hint="wysyłane za każdym razem, gdy wyzwalacz zadziała" />;
 };
 
 const isAppliance = (t: TriggerDef) => t.action === 'wake' && /prani|pralk|susz|zmyw|agd|wash|dry|dish/i.test(t.name + ' ' + t.entity);
